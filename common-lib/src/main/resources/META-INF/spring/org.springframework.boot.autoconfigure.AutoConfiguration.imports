@@ -1,7 +1,7 @@
-com.codingshuttle.razorpay.common_lib.util.SharedSecurityAutoConfiguration
-com.codingshuttle.razorpay.common_lib.config.SharedKafkaAutoConfiguration
-com.codingshuttle.razorpay.common_lib.web.SharedWebFilterAutoConfiguration
-com.codingshuttle.razorpay.common_lib.idempotency.SharedResilienceAutoConfiguration
-com.codingshuttle.razorpay.common_lib.audit.SharedAuditAutoConfiguration
-com.codingshuttle.razorpay.common_lib.exception.SharedExceptionAutoConfiguration
-com.codingshuttle.razorpay.common_lib.config.ZipkinConfig
+com.puneetjeswani.razorpay.common_lib.util.SharedSecurityAutoConfiguration
+com.puneetjeswani.razorpay.common_lib.config.SharedKafkaAutoConfiguration
+com.puneetjeswani.razorpay.common_lib.web.SharedWebFilterAutoConfiguration
+com.puneetjeswani.razorpay.common_lib.idempotency.SharedResilienceAutoConfiguration
+com.puneetjeswani.razorpay.common_lib.audit.SharedAuditAutoConfiguration
+com.puneetjeswani.razorpay.common_lib.exception.SharedExceptionAutoConfiguration
+com.puneetjeswani.razorpay.common_lib.config.ZipkinConfig
