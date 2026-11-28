@@ -88,12 +88,16 @@ Wait-Port "redis" 6379 60
 Wait-Port "kafka" 29092 120
 
 # ---------------------------------------------------------------- Services
+# Settings that must win over the shared config repo.
+$CommonArgs = @("--spring.datasource.username=puneet",
+                "--spring.kafka.consumer.properties.spring.json.trusted.packages=com.puneetjeswani.razorpay.*")
+
 function Start-RzpService([string]$Name, [int]$Port, [string[]]$AppArgs = @()) {
     if (Test-Port $Port) { Write-Host "    $Name already running on :$Port" -ForegroundColor Yellow; return }
     $jar = Get-ChildItem (Join-Path $Root "$Name\target") -Filter "*.jar" -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notmatch "plain|original|sources" } | Select-Object -First 1
     if (-not $jar) { throw "No jar for $Name. Run without -SkipBuild." }
-    $argList = @("-Xms128m", "-Xmx512m", "-jar", "`"$($jar.FullName)`"") + $AppArgs
+    $argList = @("-Xms128m", "-Xmx512m", "-jar", "`"$($jar.FullName)`"") + $CommonArgs + $AppArgs
     $p = Start-Process -FilePath $Java -ArgumentList $argList -WorkingDirectory (Join-Path $Root $Name) `
         -RedirectStandardOutput (Join-Path $Logs "$Name.log") -RedirectStandardError (Join-Path $Logs "$Name.err.log") `
         -WindowStyle Hidden -PassThru

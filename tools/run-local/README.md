@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File tools\run-local\start-backend.ps1 -Tunn
 ```
 
 1. **Builds** `common-lib` (installed to your local Maven repository) and every service. The first build downloads dependencies and takes a few minutes; later runs can use `-SkipBuild`.
-2. **Starts Docker containers:** PostgreSQL (`anuj` / `password`, with the 4 service databases), Redis, Kafka and Zipkin.
+2. **Starts Docker containers:** PostgreSQL (`puneet` / `password`, with the 4 service databases), Redis, Kafka and Zipkin.
 3. **Starts the services** in dependency order:
 
    | Service | Port |
