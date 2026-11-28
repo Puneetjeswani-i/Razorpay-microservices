@@ -104,7 +104,7 @@
   &quot;orderId&quot;: &quot;${order_id}&quot;,&#xd;
   &quot;method&quot;: &quot;UPI&quot;,&#xd;
   &quot;methodDetails&quot;: {&#xd;
-	&quot;vpa&quot;: &quot;anuj@okaxis&quot;&#xd;
+	&quot;vpa&quot;: &quot;puneet@okaxis&quot;&#xd;
   }&#xd;
 }</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
