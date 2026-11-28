@@ -50,7 +50,14 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
 
         UUID merchantId = merchantContext.getMerchantId();
-        String key = merchantId != null ? merchantId+":"+rawKey : rawKey;
+        if (merchantId == null) {
+            // Saved responses must belong to one merchant. Without an identity (the API gateway,
+            // public routes) a shared key could replay another merchant's response, so skip.
+            // The service behind the gateway knows the merchant and applies the check.
+            chain.doFilter(request, response);
+            return;
+        }
+        String key = merchantId + ":" + rawKey;
 
         boolean claimed = idempotencyStore.setIfAbsent(key, IN_PROGRESS_TTL);
 
