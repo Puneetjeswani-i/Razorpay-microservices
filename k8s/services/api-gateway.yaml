@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: api-gateway
-          image: anuj55149/razorpay-api-gateway-service:latest
+          image: puneetjeswani/razorpay-api-gateway-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
