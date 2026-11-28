@@ -70,7 +70,7 @@ if (-not $SkipBuild) {
             if ($svc -eq "common-lib") { $goal = "install" } else { $goal = "package" }
             $log = Join-Path $Logs "build-$svc.log"
             # -Djib.skip: the poms push Docker images to a registry during package; not needed locally.
-            cmd /c ".\mvnw.cmd -q -DskipTests -Djib.skip=true $goal > `"$log`" 2>&1"
+            cmd /c ".\mvnw.cmd -q -DskipTests -Djib.skip=true clean $goal > `"$log`" 2>&1"
             if ($LASTEXITCODE -ne 0) { throw "Build of $svc failed. See $log" }
         } finally { Pop-Location }
     }
