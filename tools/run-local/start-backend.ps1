@@ -127,7 +127,9 @@ Start-RzpService "payment-service" 9020
 # Feign clients in operations-service and the gateway use ${MERCHANT_SERVICE_URI} with no default
 # (Kubernetes sets it). Locally, point it straight at merchant-service.
 $MerchantUri = "--MERCHANT_SERVICE_URI=http://localhost:9010"
-Start-RzpService "operations-service" 9030 @($MerchantUri)
+# Its Kafka listeners acknowledge manually, but the config repo doesn't set ack-mode=manual
+# (the monolith's config does), so every webhook event would fail without this.
+Start-RzpService "operations-service" 9030 @($MerchantUri, "--spring.kafka.listener.ack-mode=manual")
 Wait-Port "payment-service" 9020
 Wait-Port "operations-service" 9030
 Start-RzpService "api-gateway-service" 8080 @($MerchantUri)
