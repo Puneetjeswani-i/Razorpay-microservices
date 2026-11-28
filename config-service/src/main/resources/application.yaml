@@ -5,9 +5,10 @@ spring:
   cloud:
     config.server.git:
       uri: ${GIT_CONFIG_REPO}
+      search-paths: config-repo
       username: ${GIT_USERNAME}
       password: ${GIT_PASSWORD}
-      default-label: master
+      default-label: ${GIT_CONFIG_BRANCH:main}
 
 server.port: 8888
 
@@ -43,6 +44,7 @@ spring:
 
     config.server.git:
       uri: ${GIT_CONFIG_REPO}
+      search-paths: config-repo
       username: ${GIT_USERNAME}
       password: ${GIT_PASSWORD}
 

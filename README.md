@@ -105,12 +105,15 @@ The manual steps are below.
 
 ### 1. Set environment variables for the config service
 
-The config service pulls each service's configuration from a Git repository:
+The config service serves the files in [config-repo/](config-repo/README.md) from a Git repository:
 
 ```bash
-export GIT_CONFIG_REPO=<url of your config repo>
+export GIT_CONFIG_REPO=https://github.com/Puneetjeswani-i/Razorpay-microservices.git
 export GIT_USERNAME=<your git username>
 export GIT_PASSWORD=<a personal access token>
+export JWT_SECRET=<random string, 32+ characters>
+export VAULT_MASTER_KEY=<base64 AES-256 key>
+export WEBHOOK_SECRET_ENCRYPTION_KEY=<base64 AES-256 key>
 ```
 
 ### 2. Start the services in order

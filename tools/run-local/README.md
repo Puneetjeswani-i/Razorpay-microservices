@@ -36,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File tools\run-local\start-backend.ps1 -Tunn
 
 4. **With `-Tunnel`:** starts the [CORS proxy](../live-proxy/README.md) on 8090 and a Cloudflare quick tunnel, then prints the public `https://….trycloudflare.com` address and copies it to your clipboard. Open the hosted dashboard, click **Live**, paste it and click **Connect**.
 
-The services read their configuration from a public config repository through config-service; no credentials are needed. Logs go to `tools/run-local/logs/`.
+config-service serves the settings in [config-repo/](../../config-repo/README.md). Logs go to `tools/run-local/logs/`.
 
 ## Stop
 
@@ -53,10 +53,10 @@ The services were set up for Kubernetes. Running them directly on one machine ne
 | Issue | What the script does |
 |---|---|
 | The poms push a Docker image to a registry (Jib) during `package` | Builds with `-Djib.skip=true` |
-| The config repo's local profile misspells `webhook.secret-encryption-key` as `webhoook`, so merchant-service has no `BytesEncryptor` bean | Generates a random AES-256 key once (kept in the git-ignored `.secrets/`) and passes it to merchant-service |
+| `config-repo/` takes its keys from the environment | Generates the JWT, vault and webhook keys once (kept in the git-ignored `.secrets/`) |
 | `${MERCHANT_SERVICE_URI}` has no default in operations-service and the gateway (Kubernetes sets it) | Passes `MERCHANT_SERVICE_URI=http://localhost:9010` |
 | Each service's connection pool allows 50 PostgreSQL connections; PostgreSQL's default limit is 100 | Starts PostgreSQL with `max_connections=300` |
-| config-service needs the config repo URL and credentials | Passes the public repo URL with empty credentials |
+| config-service reads from Git by default | Starts it with the `native` profile so it serves the local `config-repo/` folder |
 
 ## Memory
 

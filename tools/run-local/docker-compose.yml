@@ -1,5 +1,5 @@
 # Infrastructure for running the microservices on one machine.
-# Matches the local (non-k8s) settings in the config repo:
+# Matches the local (non-k8s) settings in config-repo/:
 #   PostgreSQL localhost:5432 (puneet / password, one database per service)
 #   Redis      localhost:6379
 #   Kafka      localhost:29092
@@ -10,7 +10,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: rzp-postgres
-    # Each service's Hikari pool allows 50 connections (config repo), 4 services -> up to 200.
+    # Each service's Hikari pool allows 50 connections (config-repo/), 4 services -> up to 200.
     command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: puneet

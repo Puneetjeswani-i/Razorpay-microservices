@@ -5,8 +5,6 @@ metadata:
   namespace: razorpay-core
 data:
   SPRING_PROFILES_ACTIVE: "k8s"
-  # Wins over the shared config repo, which lists a different package.
-  JAVA_TOOL_OPTIONS: "-Dspring.kafka.consumer.properties.spring.json.trusted.packages=com.puneetjeswani.razorpay.*"
   CONFIG_SERVER_URL: "http://config-service.razorpay-core.svc.cluster.local:8888"
   SPRING_CLOUD_CONFIG_FAIL_FAST: "false"
   SPRING_CLOUD_CONFIG_RETRY_MAX_ATTEMPTS: "10"

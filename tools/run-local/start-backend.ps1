@@ -24,8 +24,8 @@ $Logs = Join-Path $Here "logs"
 $PidFile = Join-Path $Logs "pids.txt"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 
-# Public config repo the services load their settings from (no credentials needed).
-$ConfigRepo = "https://github.com/Anuj-Kumar-Sharma/distributed-razrorpay-config"
+# Shared settings for all services, served by config-service.
+$ConfigDir = (Join-Path $Root "config-repo").Replace("\", "/")
 
 function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 
@@ -88,16 +88,12 @@ Wait-Port "redis" 6379 60
 Wait-Port "kafka" 29092 120
 
 # ---------------------------------------------------------------- Services
-# Settings that must win over the shared config repo.
-$CommonArgs = @("--spring.datasource.username=puneet",
-                "--spring.kafka.consumer.properties.spring.json.trusted.packages=com.puneetjeswani.razorpay.*")
-
 function Start-RzpService([string]$Name, [int]$Port, [string[]]$AppArgs = @()) {
     if (Test-Port $Port) { Write-Host "    $Name already running on :$Port" -ForegroundColor Yellow; return }
     $jar = Get-ChildItem (Join-Path $Root "$Name\target") -Filter "*.jar" -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notmatch "plain|original|sources" } | Select-Object -First 1
     if (-not $jar) { throw "No jar for $Name. Run without -SkipBuild." }
-    $argList = @("-Xms128m", "-Xmx512m", "-jar", "`"$($jar.FullName)`"") + $CommonArgs + $AppArgs
+    $argList = @("-Xms128m", "-Xmx512m", "-jar", "`"$($jar.FullName)`"") + $AppArgs
     $p = Start-Process -FilePath $Java -ArgumentList $argList -WorkingDirectory (Join-Path $Root $Name) `
         -RedirectStandardOutput (Join-Path $Logs "$Name.log") -RedirectStandardError (Join-Path $Logs "$Name.err.log") `
         -WindowStyle Hidden -PassThru
@@ -105,35 +101,47 @@ function Start-RzpService([string]$Name, [int]$Port, [string[]]$AppArgs = @()) {
     Write-Host "    started $Name (pid $($p.Id))"
 }
 
-# merchant-service needs webhook.secret-encryption-key (AES-256, Base64). The config repo's local
-# profile misspells it as "webhoook", so supply it here. Generated once per machine and kept in a
-# git-ignored file so webhook secrets encrypted earlier can still be decrypted.
+# Keys are never committed. Each is generated once per machine into a git-ignored file, so
+# data encrypted earlier can still be decrypted. Services receive them as environment variables.
 $SecretsDir = Join-Path $Here ".secrets"
-$WebhookKeyFile = Join-Path $SecretsDir "webhook-encryption.key"
-if (-not (Test-Path $WebhookKeyFile)) {
-    New-Item -ItemType Directory -Force $SecretsDir | Out-Null
-    $bytes = New-Object byte[] 32
-    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-    Set-Content -Path $WebhookKeyFile -Value ([Convert]::ToBase64String($bytes)) -NoNewline -Encoding ascii
+New-Item -ItemType Directory -Force $SecretsDir | Out-Null
+function Get-LocalKey([string]$FileName, [int]$Bytes) {
+    $file = Join-Path $SecretsDir $FileName
+    if (-not (Test-Path $file)) {
+        $buffer = New-Object byte[] $Bytes
+        [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($buffer)
+        Set-Content -Path $file -Value ([Convert]::ToBase64String($buffer)) -NoNewline -Encoding ascii
+    }
+    return (Get-Content $file -Raw).Trim()
 }
-$WebhookKey = (Get-Content $WebhookKeyFile -Raw).Trim()
+$WebhookKey = Get-LocalKey "webhook-encryption.key" 32
+$VaultKey = Get-LocalKey "vault-master.key" 32
+$env:JWT_SECRET = Get-LocalKey "jwt-signing.key" 48
 
 Write-Step "Starting services"
 Start-RzpService "discovery-service" 8761
 Wait-Port "discovery-service" 8761
-Start-RzpService "config-service" 8888 @("--GIT_CONFIG_REPO=$ConfigRepo", "--GIT_USERNAME=", "--GIT_PASSWORD=")
+Start-RzpService "config-service" 8888 @("--spring.profiles.active=native",
+    "`"--spring.cloud.config.server.native.search-locations=file:///$ConfigDir/`"")
 Wait-Port "config-service" 8888
-Start-RzpService "merchant-service" 9010 @("--webhook.secret-encryption-key=$WebhookKey")
+# Each encryption key goes only to its owner. Spring also reads these variables as
+# webhook.secret-encryption-key and vault.master-key, and a service holding both gets two
+# encryptor beans and fails to start.
+$env:WEBHOOK_SECRET_ENCRYPTION_KEY = $WebhookKey
+Start-RzpService "merchant-service" 9010
+
+$env:WEBHOOK_SECRET_ENCRYPTION_KEY = $null
+$env:VAULT_MASTER_KEY = $VaultKey
 Start-RzpService "vault-service" 9040
+
+$env:VAULT_MASTER_KEY = $null
 Wait-Port "merchant-service" 9010
 Wait-Port "vault-service" 9040
 Start-RzpService "payment-service" 9020
 # Feign clients in operations-service and the gateway use ${MERCHANT_SERVICE_URI} with no default
 # (Kubernetes sets it). Locally, point it straight at merchant-service.
 $MerchantUri = "--MERCHANT_SERVICE_URI=http://localhost:9010"
-# Its Kafka listeners acknowledge manually, but the config repo doesn't set ack-mode=manual
-# (the monolith's config does), so every webhook event would fail without this.
-Start-RzpService "operations-service" 9030 @($MerchantUri, "--spring.kafka.listener.ack-mode=manual")
+Start-RzpService "operations-service" 9030 @($MerchantUri)
 Wait-Port "payment-service" 9020
 Wait-Port "operations-service" 9030
 Start-RzpService "api-gateway-service" 8080 @($MerchantUri)
