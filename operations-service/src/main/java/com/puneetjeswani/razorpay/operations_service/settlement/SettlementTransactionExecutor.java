@@ -68,6 +68,9 @@ public class SettlementTransactionExecutor {
                 .feeAmount(feeAmount)
                 .gstAmount(gstAmount)
                 .netAmount(netAmount)
+                .refundAmount(Money.of(0, gross.getCurrency()))
+                // replaced by the bank's reference once the transfer is registered
+                .bankReference("PENDING")
                 .status(SettlementStatus.INITIATED)
                 .build();
 
