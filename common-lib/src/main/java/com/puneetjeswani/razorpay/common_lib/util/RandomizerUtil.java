@@ -11,7 +11,6 @@ public class RandomizerUtil {
 
         byte[] buf = new byte[length];
         SECURE_RANDOM.nextBytes(buf);
-//        [4, 12, 100, -12] {-128, 127}
         return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
     }
 }
