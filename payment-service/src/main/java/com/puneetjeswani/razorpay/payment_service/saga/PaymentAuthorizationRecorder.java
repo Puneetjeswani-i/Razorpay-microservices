@@ -21,14 +21,20 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class PaymentAuthorizationRecorder {
+
+    private static final Set<PaymentStatus> IN_FLIGHT_STATUSES = EnumSet.of(
+            PaymentStatus.CREATED, PaymentStatus.AUTHORIZING,
+            PaymentStatus.AUTHORIZED, PaymentStatus.CAPTURING);
 
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
@@ -44,6 +50,13 @@ public class PaymentAuthorizationRecorder {
         if(order.getOrderStatus() != OrderStatus.CREATED && order.getOrderStatus() != OrderStatus.ATTEMPTED) {
             throw new BusinessRuleViolationException("ORDER_NOT_PAYABLE",
                     "Order cannot accept payment in status: "+order.getOrderStatus());
+        }
+
+        // The order row is locked above, so this check and the insert below cannot race with
+        // another attempt. A retry is allowed only after earlier attempts have failed.
+        if (paymentRepository.existsByOrder_IdAndStatusIn(order.getId(), IN_FLIGHT_STATUSES)) {
+            throw new BusinessRuleViolationException("PAYMENT_IN_PROGRESS",
+                    "Another payment for this order is still in progress");
         }
 
         order.setOrderStatus(OrderStatus.ATTEMPTED);

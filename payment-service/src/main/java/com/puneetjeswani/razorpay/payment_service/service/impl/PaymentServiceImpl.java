@@ -82,6 +82,12 @@ public class PaymentServiceImpl implements PaymentService {
         Payment payment = paymentRepository.findByIdAndMerchantIdForUpdate(paymentId, merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment", paymentId));
 
+        OrderRecord order = lockOrder(payment);
+        if (isClosed(order)) {
+            throw new BusinessRuleViolationException("ORDER_NOT_PAYABLE",
+                    "Order cannot be captured in status: " + order.getOrderStatus());
+        }
+
         paymentTransitionService.apply(payment, PaymentEvent.CAPTURE_REQUEST);
 
         PaymentResult paymentResult = paymentGatewayRouter.capture(payment.getMethod(), paymentId);
@@ -89,6 +95,8 @@ public class PaymentServiceImpl implements PaymentService {
         if(paymentResult instanceof  PaymentResult.Success success) {
             paymentTransitionService.apply(payment, PaymentEvent.CAPTURE_SUCCESS);
             payment.setCapturedAt(LocalDateTime.now());
+            order.setOrderStatus(OrderStatus.PAID);
+            orderRepository.save(order);
             log.info("Payment captured, paymentID: {}", paymentId);
         } else if(paymentResult instanceof  PaymentResult.Failure failure) {
             paymentTransitionService.apply(payment, PaymentEvent.CAPTURE_FAIL);
@@ -132,6 +140,20 @@ public class PaymentServiceImpl implements PaymentService {
         OrderRecord orderRecord = payment.getOrder();
 
         if (approve) {
+            orderRecord = lockOrder(payment);
+        }
+
+        if (approve && isClosed(orderRecord)) {
+            // Another payment already paid this order, or the order was cancelled. Capturing this
+            // one would charge the customer twice, so release the authorization instead.
+            paymentTransitionService.apply(payment, PaymentEvent.CANCEL);
+            payment.setBankReference(bankRef);
+            payment.setErrorCode("ORDER_NOT_PAYABLE");
+            payment.setErrorDescription("Order is " + orderRecord.getOrderStatus()
+                    + "; authorization released without capture");
+            log.warn("Released approved payment without capture, paymentID: {}, orderStatus: {}",
+                    paymentId, orderRecord.getOrderStatus());
+        } else if (approve) {
             paymentTransitionService.apply(payment, PaymentEvent.AUTHORIZE_SUCCESS);
             payment.setBankReference(bankRef);
             payment.setAuthorizedAt(LocalDateTime.now());
@@ -168,6 +190,18 @@ public class PaymentServiceImpl implements PaymentService {
                         "paymentMethod", payment.getMethod()
                 )
         );
+    }
+
+    // Two payments for one order can be approved at the same time. Locking the order makes their
+    // captures run one after the other, so the second one sees the order as PAID.
+    private OrderRecord lockOrder(Payment payment) {
+        UUID orderId = payment.getOrder().getId();
+        return orderRepository.findByIdAndMerchantIdForUpdate(orderId, payment.getMerchantId())
+                .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+    }
+
+    private static boolean isClosed(OrderRecord order) {
+        return order.getOrderStatus() == OrderStatus.PAID || order.getOrderStatus() == OrderStatus.CANCELLED;
     }
 }
 
