@@ -26,8 +26,8 @@ public class OutboxResultHandler {
     @Transactional
     public void handleEventFailed(OutboxEvent event, String errorMessage) {
         event.setAttempts(event.getAttempts()+1);
-        event.setLastError(
-                errorMessage.length() < 1000 ? errorMessage: errorMessage.substring(0, 1000));
+        String error = errorMessage != null ? errorMessage : "unknown error";
+        event.setLastError(error.length() <= 1000 ? error : error.substring(0, 1000));
         if (event.getAttempts() >= MAX_ATTEMPTS) {
             event.setStatus(OutboxStatus.FAILED);
         }

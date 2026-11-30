@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -49,13 +50,28 @@ public class OutboxPoller {
 
                 outboxResultHandler.handleEventPublished(event);
             } catch (Exception e) {
-                log.error("Outbox event failed, eventId: {}, attempts: {}", event.getId(), event.getAttempts());
-                outboxResultHandler.handleEventFailed(event, e.getMessage());
+                String reason = describe(e);
+                log.error("Outbox event failed, eventId: {}, attempts: {}, reason: {}",
+                        event.getId(), event.getAttempts(), reason);
+                try {
+                    outboxResultHandler.handleEventFailed(event, reason);
+                } catch (Exception recordError) {
+                    // One event that cannot be updated must not stop the rest of the batch.
+                    log.error("Could not record outbox failure, eventId: {}", event.getId(), recordError);
+                }
             }
         }
 
     }
 
+
+    // A send timeout has no message, so name the exception. Kafka wraps send errors in
+    // ExecutionException; report the real cause instead.
+    private static String describe(Exception e) {
+        Throwable cause = e instanceof ExecutionException && e.getCause() != null ? e.getCause() : e;
+        String name = cause.getClass().getSimpleName();
+        return cause.getMessage() != null ? name + ": " + cause.getMessage() : name;
+    }
 
     private String extractMerchantId(Map<String, Object> payload) {
         Object value = payload.get("merchantId");
