@@ -30,6 +30,7 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
     private final JwtAuthHandler jwtAuthHandler;
     private final ApiKeyAuthHandler apiKeyAuthHandler;
     private final PublicRouteMatcher publicRouteMatcher;
+    private final RouteAccessPolicy routeAccessPolicy;
     private final ObjectMapper objectMapper;
 
 
@@ -47,13 +48,29 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader("Authorization");
 
         try {
-            Map<String, String> identityHeaders = Map.of();
+            Map<String, String> identityHeaders;
+            RouteAccessPolicy.Credential used;
             if (authHeader != null && authHeader.startsWith(BASIC_PREFIX)) {
                 identityHeaders = apiKeyAuthHandler.authenticate(authHeader, response);
+                used = RouteAccessPolicy.Credential.API_KEY;
             } else if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
                 identityHeaders = jwtAuthHandler.authenticate(authHeader.substring(BEARER_PREFIX.length()));
+                used = RouteAccessPolicy.Credential.JWT;
             } else {
                 reject(response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Missing or invalid Authorization header");
+                return;
+            }
+
+            String path = request.getRequestURI();
+            RouteAccessPolicy.Credential required = routeAccessPolicy.requiredCredential(path);
+            if (required != null && required != used) {
+                String needed = required == RouteAccessPolicy.Credential.JWT
+                        ? "a dashboard login (Bearer token)" : "an API key (Basic auth)";
+                reject(response, HttpStatus.FORBIDDEN, "FORBIDDEN", "This route needs " + needed);
+                return;
+            }
+            if (!routeAccessPolicy.isRoleAllowed(request.getMethod(), path, identityHeaders.get("X-User-Role"))) {
+                reject(response, HttpStatus.FORBIDDEN, "FORBIDDEN", "Your role is not allowed to make this change");
                 return;
             }
 
