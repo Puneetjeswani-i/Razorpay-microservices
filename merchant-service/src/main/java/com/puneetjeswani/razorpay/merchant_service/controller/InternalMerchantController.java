@@ -4,6 +4,7 @@ import com.puneetjeswani.razorpay.common_lib.dto.SettlementBankDetails;
 import com.puneetjeswani.razorpay.common_lib.dto.WebhookTarget;
 import com.puneetjeswani.razorpay.merchant_service.api.MerchantLookupService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -30,5 +31,11 @@ public class InternalMerchantController {
     @GetMapping("/{merchantId}/settlement-bank-details")
     public SettlementBankDetails getSettlementBankDetails(@PathVariable UUID merchantId) {
         return merchantLookupService.getSettlementBankDetails(merchantId);
+    }
+
+    @PostMapping("/{merchantId}/activate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void activateMerchant(@PathVariable UUID merchantId) {
+        merchantLookupService.activateMerchant(merchantId);
     }
 }

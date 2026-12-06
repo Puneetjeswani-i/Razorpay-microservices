@@ -14,4 +14,6 @@ public interface MerchantLookupService {
 
     SettlementBankDetails getSettlementBankDetails(UUID merchantId);
 
+    void activateMerchant(UUID merchantId);
+
 }

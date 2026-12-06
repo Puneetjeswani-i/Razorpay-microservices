@@ -1,6 +1,7 @@
 package com.puneetjeswani.razorpay.merchant_service.service.impl;
 
 import com.puneetjeswani.razorpay.common_lib.dto.SettlementBankDetails;
+import com.puneetjeswani.razorpay.common_lib.exception.BusinessRuleViolationException;
 import com.puneetjeswani.razorpay.common_lib.exception.ResourceNotFoundException;
 import com.puneetjeswani.razorpay.common_lib.dto.WebhookTarget;
 import com.puneetjeswani.razorpay.common_lib.enums.MerchantStatus;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.encrypt.BytesEncryptor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -56,5 +58,23 @@ public class MerchantLookupServiceImpl implements MerchantLookupService {
                 merchant.getSettlementBankIfsc(),
                 merchant.getSettlementBankAccountHolderName()
         );
+    }
+
+    @Override
+    @Transactional
+    public void activateMerchant(UUID merchantId) {
+        Merchant merchant = merchantRepository.findById(merchantId).orElseThrow(
+                () -> new ResourceNotFoundException("Merchant", merchantId));
+
+        if (merchant.getStatus() == MerchantStatus.ACTIVE) {
+            return;
+        }
+        if (merchant.getStatus() != MerchantStatus.PENDING_KYC) {
+            throw new BusinessRuleViolationException("INVALID_MERCHANT_STATUS",
+                    "Only a merchant pending KYC can be activated, current status: " + merchant.getStatus());
+        }
+        merchant.setStatus(MerchantStatus.ACTIVE);
+        merchantRepository.save(merchant);
+        log.info("Merchant {} activated after KYC", merchantId);
     }
 }
