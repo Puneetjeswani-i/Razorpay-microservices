@@ -182,7 +182,7 @@ const routes = [
   }],
   ["POST", /^\/v1\/merchants\/api-keys\/([^/]+)\/rotate$/, (b, h, [keyId]) => {
     const m = merchantFromJwt(h);
-    const old = db.apiKeys.find((k) => k.keyId === decodeURIComponent(keyId) && k.merchantId === m.id);
+    const old = db.apiKeys.find((k) => k.id === decodeURIComponent(keyId) && k.merchantId === m.id);
     if (!old) throw new HttpError(404, "RESOURCE_NOT_FOUND", "API key not found");
     if (!old.enabled) throw bad("API_KEY_REVOKED", "Cannot rotate a revoked key");
     old.enabled = false;

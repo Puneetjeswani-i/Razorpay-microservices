@@ -36,7 +36,7 @@ export async function renderApiKeys(root) {
         ${keys.map((k) => `<tr><td class="mono">${esc(k.keyId)}</td><td>${badge(k.environment)}</td><td>${badge(k.enabled ? "ACTIVE" : "SUSPENDED")}</td>
           <td class="muted">${when(k.lastUsedAt)}</td><td class="muted">${when(k.createdAt)}</td>
           <td>${k.enabled && keyring.secret(k.keyId) ? (k.keyId === active ? `<span class="badge success">In use</span>` : `<button class="btn sm" data-use="${esc(k.keyId)}">Use</button>`) : `<span class="muted small">${k.enabled ? "secret not in this browser" : "—"}</span>`}</td>
-          <td>${k.enabled ? `<button class="btn sm" data-rotate="${esc(k.keyId)}">Rotate</button>` : ""}</td></tr>`).join("")}
+          <td>${k.enabled ? `<button class="btn sm" data-rotate="${esc(k.id)}">Rotate</button>` : ""}</td></tr>`).join("")}
         </tbody></table></div>` : `<div class="empty">No API keys yet. Generate one to start accepting payments.</div>`;
       list.querySelectorAll("[data-use]").forEach((b) => b.addEventListener("click", () => { keyring.active = b.dataset.use; toast("Dashboard will use this key"); load(); }));
       list.querySelectorAll("[data-rotate]").forEach((b) => b.addEventListener("click", () => withBusy(b, async () => {
