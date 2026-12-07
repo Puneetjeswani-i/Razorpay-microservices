@@ -1,6 +1,7 @@
 package com.puneetjeswani.razorpay.merchant_service.service.impl;
 
 import com.puneetjeswani.razorpay.common_lib.cache.ApiKeyCache;
+import com.puneetjeswani.razorpay.common_lib.exception.BusinessRuleViolationException;
 import com.puneetjeswani.razorpay.common_lib.exception.ResourceNotFoundException;
 import com.puneetjeswani.razorpay.common_lib.util.RandomizerUtil;
 import com.puneetjeswani.razorpay.merchant_service.dto.request.CreateApiKeyRequest;
@@ -78,7 +79,7 @@ public class ApiKeyServiceImpl implements ApiKeyService {
                 .filter(k -> k.getMerchant().getId().equals(merchantId))
                 .orElseThrow(() -> new ResourceNotFoundException("ApiKey", keyId));
 
-        if(!apiKey.isEnabled()) throw new RuntimeException("Cannot rotate a disabled key");
+        if(!apiKey.isEnabled()) throw new BusinessRuleViolationException("API_KEY_REVOKED", "Cannot rotate a revoked key");
 
         String newRawSecret = RandomizerUtil.randomBase64(40);
         apiKey.setPreviousKeySecretHash(apiKey.getKeySecretHash());
