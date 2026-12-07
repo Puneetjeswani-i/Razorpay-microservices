@@ -173,7 +173,8 @@ const routes = [
   }],
   ["POST", /^\/v1\/merchants\/api-keys$/, (b, h) => {
     const m = merchantFromJwt(h);
-    const env = b?.environment || "TEST";
+    const env = b?.environment;
+    if (!env) throw bad("VALIDATION_FAILED", "Environment is required");
     if (!["TEST", "LIVE"].includes(env)) throw bad("VALIDATION_FAILED", "Environment must be TEST or LIVE");
     const k = newApiKey(m.id, env);
     db.apiKeys.push(k);
