@@ -4,7 +4,6 @@ import com.puneetjeswani.razorpay.common_lib.enums.MerchantStatus;
 import com.puneetjeswani.razorpay.common_lib.enums.UserRole;
 import com.puneetjeswani.razorpay.common_lib.exception.BusinessRuleViolationException;
 import com.puneetjeswani.razorpay.common_lib.exception.DuplicateResourceException;
-import com.puneetjeswani.razorpay.common_lib.exception.ResourceNotFoundException;
 import com.puneetjeswani.razorpay.merchant_service.dto.request.LoginRequest;
 import com.puneetjeswani.razorpay.merchant_service.dto.request.MerchantSignupRequest;
 import com.puneetjeswani.razorpay.merchant_service.dto.response.LoginResponse;
@@ -33,6 +32,15 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
+    private volatile String dummyPasswordHash;
+
+    private String dummyPasswordHash() {
+        if (dummyPasswordHash == null) {
+            dummyPasswordHash = passwordEncoder.encode("dummy-password-for-unknown-users");
+        }
+        return dummyPasswordHash;
+    }
+
     @Override
     @Transactional
     public MerchantResponse signup(MerchantSignupRequest request) {
@@ -60,10 +68,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public LoginResponse login(LoginRequest request) {
 
-        AppUser appUser = appUserRepository.findByEmail(request.email())
-                .orElseThrow(() -> new ResourceNotFoundException("User", request.email()));
+        AppUser appUser = appUserRepository.findByEmail(request.email()).orElse(null);
 
-        if (!passwordEncoder.matches(request.password(), appUser.getPasswordHash())) {
+        // Same error, and a password check either way, so the response does not show whether the email exists.
+        String hash = appUser != null ? appUser.getPasswordHash() : dummyPasswordHash();
+        boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
+        if (appUser == null || !passwordMatches) {
             throw new BusinessRuleViolationException("INVALID_CREDENTIALS", "Invalid email or password");
         }
 
