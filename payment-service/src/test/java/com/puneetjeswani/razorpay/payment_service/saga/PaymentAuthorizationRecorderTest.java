@@ -19,6 +19,7 @@ import com.puneetjeswani.razorpay.payment_service.statemachine.PaymentTransition
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -90,6 +91,28 @@ class PaymentAuthorizationRecorderTest {
                 () -> recorder.recordPayment(merchantId, request(), "retry-key"));
 
         assertEquals("ORDER_NOT_PAYABLE", ex.getErrorCode());
+    }
+
+    @Test
+    void rejectsPaymentForExpiredOrder() {
+        order.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+
+        BusinessRuleViolationException ex = assertThrows(BusinessRuleViolationException.class,
+                () -> recorder.recordPayment(merchantId, request(), "late-key"));
+
+        assertEquals("ORDER_EXPIRED", ex.getErrorCode());
+        assertEquals(0, order.getAttempts());
+        verify(paymentRepository, never()).save(any(Payment.class));
+    }
+
+    @Test
+    void allowsPaymentBeforeOrderExpires() {
+        order.setExpiresAt(LocalDateTime.now().plusMinutes(10));
+        when(paymentRepository.existsByOrder_IdAndStatusIn(eq(order.getId()), anyCollection())).thenReturn(false);
+
+        Payment payment = recorder.recordPayment(merchantId, request(), "on-time-key");
+
+        assertEquals(PaymentStatus.AUTHORIZING, payment.getStatus());
     }
 
     private PaymentInitRequest request() {

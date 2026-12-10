@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
@@ -50,6 +51,11 @@ public class PaymentAuthorizationRecorder {
         if(order.getOrderStatus() != OrderStatus.CREATED && order.getOrderStatus() != OrderStatus.ATTEMPTED) {
             throw new BusinessRuleViolationException("ORDER_NOT_PAYABLE",
                     "Order cannot accept payment in status: "+order.getOrderStatus());
+        }
+
+        if (order.getExpiresAt() != null && LocalDateTime.now().isAfter(order.getExpiresAt())) {
+            throw new BusinessRuleViolationException("ORDER_EXPIRED",
+                    "Order expired at " + order.getExpiresAt() + " and cannot accept payment");
         }
 
         // The order row is locked above, so this check and the insert below cannot race with

@@ -263,6 +263,7 @@ const routes = [
     const order = db.orders.find((o) => o.id === b.orderId && o.merchantId === merchant.id);
     if (!order) throw new HttpError(404, "RESOURCE_NOT_FOUND", "Order not found");
     if (order.status === "PAID") throw new HttpError(422, "BUSINESS_RULE_VIOLATION", "Order is already paid");
+    if (order.expiresAt && Date.now() > Date.parse(order.expiresAt)) throw new HttpError(422, "ORDER_EXPIRED", "Order has expired and cannot accept payment");
     if (!SIMULATOR[b.method]) throw bad("VALIDATION_FAILED", `Payment method ${b.method} is not supported`);
     const d = b.methodDetails || {};
     if (b.method === "CARD" && !db.cards.some((c) => c.token === d.token)) throw bad("VALIDATION_FAILED", "A valid card token from /v1/vault/tokenize is required");
