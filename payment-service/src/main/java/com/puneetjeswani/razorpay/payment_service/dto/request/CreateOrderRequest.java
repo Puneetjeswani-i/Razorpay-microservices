@@ -1,7 +1,9 @@
 package com.puneetjeswani.razorpay.payment_service.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.puneetjeswani.razorpay.common_lib.entity.Money;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -24,6 +26,16 @@ public record CreateOrderRequest(
         @Valid
         CustomerDetails customer
 ) {
+    /** Smallest order amount in paise (Rs 1.00), the same limit the dashboard uses. */
+    public static final int MIN_AMOUNT_UNITS = 100;
+
+    // A missing amount is reported by @NotNull above, so only check a present one here.
+    @JsonIgnore
+    @AssertTrue(message = "Amount must be at least " + MIN_AMOUNT_UNITS + " paise (Rs 1.00)")
+    public boolean isAmountValid() {
+        return amount == null || amount.getAmountUnits() >= MIN_AMOUNT_UNITS;
+    }
+
     public record CustomerDetails(
             @Size(max = 200)
             String name,
