@@ -7,6 +7,7 @@ import java.util.UUID;
 
 public record VaultChargeRequest(
         UUID paymentId,
+        UUID merchantId,
         String token,
         Money amount,
         Map<String, Object> methodDetails

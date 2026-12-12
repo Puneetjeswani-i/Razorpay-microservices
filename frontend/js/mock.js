@@ -225,7 +225,7 @@ const routes = [
   }],
 
   ["POST", /^\/v1\/vault\/tokenize$/, (b, h) => {
-    merchantFromApiKey(h);
+    const { merchant } = merchantFromApiKey(h);
     const pan = String(b?.pan || "").replace(/\s/g, "");
     if (!/^[0-9]{13,19}$/.test(pan)) throw bad("VALIDATION_FAILED", "PAN length is invalid");
     if (!luhn(pan)) throw bad("VALIDATION_FAILED", "Invalid card number");
@@ -236,7 +236,7 @@ const routes = [
     if (!yy || yy < today.getFullYear() || (yy === today.getFullYear() && mm < today.getMonth() + 1)) throw bad("VALIDATION_FAILED", "Card has expired");
     if (b.cardHolderName && b.cardHolderName.length < 3) throw bad("VALIDATION_FAILED", "Card Holder Name should have at least 3 characters");
     const card = { token: `tok_${rand(24)}`, lastFour: pan.slice(-4), brand: brandOf(pan), expiryMonth: mm, expiryYear: yy };
-    db.cards.push(card); // only the token + last four are kept, never the PAN or CVV
+    db.cards.push({ ...card, merchantId: merchant.id }); // only the token + last four are kept, never the PAN or CVV
     return [201, card];
   }],
 
@@ -266,7 +266,7 @@ const routes = [
     if (order.expiresAt && Date.now() > Date.parse(order.expiresAt)) throw new HttpError(422, "ORDER_EXPIRED", "Order has expired and cannot accept payment");
     if (!SIMULATOR[b.method]) throw bad("VALIDATION_FAILED", `Payment method ${b.method} is not supported`);
     const d = b.methodDetails || {};
-    if (b.method === "CARD" && !db.cards.some((c) => c.token === d.token)) throw bad("VALIDATION_FAILED", "A valid card token from /v1/vault/tokenize is required");
+    if (b.method === "CARD" && !db.cards.some((c) => c.token === d.token && c.merchantId === merchant.id)) throw bad("VALIDATION_FAILED", "A valid card token from /v1/vault/tokenize is required");
     if (b.method === "UPI" && !/^[\w.-]+@[\w]+$/.test(d.vpa || "")) throw bad("VALIDATION_FAILED", "A valid UPI VPA is required (e.g. name@okbank)");
     if (b.method === "NETBANKING" && !d.bank) throw bad("VALIDATION_FAILED", "Bank code is required");
     order.status = "ATTEMPTED";

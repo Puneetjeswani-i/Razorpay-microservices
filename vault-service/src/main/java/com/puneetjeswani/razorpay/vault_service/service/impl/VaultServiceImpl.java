@@ -76,9 +76,11 @@ public class VaultServiceImpl implements VaultService {
 
     @Override
     @Transactional
-    public PaymentProcessorResponse charge(UUID paymentId, String token,
+    public PaymentProcessorResponse charge(UUID paymentId, UUID merchantId, String token,
                                            Money amount, Map<String, Object> methodDetails) {
-        CardToken cardToken = cardTokenRepository.findByTokenAndRevokedAtIsNull(token)
+        // Another merchant's token gives the same error as an unknown one, so callers cannot
+        // find out that it exists.
+        CardToken cardToken = cardTokenRepository.findByTokenAndMerchantAndRevokedAtIsNull(token, merchantId)
                 .orElseThrow(() -> new ResourceNotFoundException("CardToken", token));
 
         VaultCard vaultCard = cardToken.getVaultCard();
