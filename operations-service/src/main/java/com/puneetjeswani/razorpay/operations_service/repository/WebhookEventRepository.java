@@ -5,9 +5,10 @@ import com.puneetjeswani.razorpay.operations_service.entity.WebhookEvent;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
 public interface WebhookEventRepository extends JpaRepository<WebhookEvent, UUID> {
-    List<WebhookEvent> findByStatusAndNextRetryAtBefore(WebhookEventStatus webhookEventStatus, LocalDateTime now);
+    List<WebhookEvent> findByStatusInAndNextRetryAtBefore(Collection<WebhookEventStatus> statuses, LocalDateTime dueBefore);
 }

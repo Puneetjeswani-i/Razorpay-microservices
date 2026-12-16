@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -43,6 +44,11 @@ public class WebhookDeliveryScheduler {
     @Value("${app.webhook.delivery.poll-batch-size:100}")
     private int batchSize = 100;
 
+    // An event being delivered is out of Redis but still looks due in the database. Waiting longer than
+    // a delivery can take keeps the reconcile job from queueing it again and sending it twice.
+    @Value("${app.webhook.delivery.reconcile-grace:60s}")
+    private Duration reconcileGrace = Duration.ofSeconds(60);
+
     @Scheduled(fixedDelay = 1000)
     @SchedulerLock(name = "operations-service-webhook-delivery-poll-and-deliver", lockAtMostFor = "10s", lockAtLeastFor = "1s")
     public void pollAndDeliver() {
@@ -57,12 +63,14 @@ public class WebhookDeliveryScheduler {
         }
     }
 
+    // Puts overdue events back in Redis when it lost them: new ones (PENDING) and ones waiting for a retry (FAILED).
     @Scheduled(fixedDelay = 10000)
     @SchedulerLock(name = "operations-service-webhook-delivery-reconcile-from-db", lockAtMostFor = "10s", lockAtLeastFor = "1s")
     public void reconcileFromDatabase() {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime overdueSince = LocalDateTime.now().minus(reconcileGrace);
         List<WebhookEvent> due = webhookEventRepository
-                .findByStatusAndNextRetryAtBefore(WebhookEventStatus.PENDING, now);
+                .findByStatusInAndNextRetryAtBefore(
+                        List.of(WebhookEventStatus.PENDING, WebhookEventStatus.FAILED), overdueSince);
 
         for (WebhookEvent event: due) {
             retryQueue.enqueueIfAbsent(event.getId(), event.getNextRetryAt());
