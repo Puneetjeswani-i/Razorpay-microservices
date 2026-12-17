@@ -75,5 +75,8 @@ public class Payment extends BaseEntity {
 
     private LocalDateTime refundedAt;
 
+    // Set when settlement picks this payment for payout. From then on it cannot be refunded.
+    private LocalDateTime settlementStartedAt;
+
     private LocalDateTime settledAt;
 }

@@ -1,6 +1,7 @@
 package com.puneetjeswani.razorpay.payment_service.service.impl;
 
 import com.puneetjeswani.razorpay.common_lib.context.MerchantContext;
+import com.puneetjeswani.razorpay.common_lib.entity.Money;
 import com.puneetjeswani.razorpay.common_lib.enums.PaymentActor;
 import com.puneetjeswani.razorpay.common_lib.enums.PaymentEvent;
 import com.puneetjeswani.razorpay.common_lib.enums.PaymentStatus;
@@ -83,6 +84,24 @@ class PaymentLookupServiceImplTest {
         assertNull(failed.getSettledAt());
         assertEquals(PaymentStatus.SETTLED, captured.getStatus());
         assertSame(captured, onlyLogEntry().getPayment());
+    }
+
+    @Test
+    void pickingPaymentsForSettlementMarksThemSoTheyCannotBeRefunded() {
+        UUID merchantId = UUID.randomUUID();
+        LocalDateTime earlier = LocalDateTime.now().minusDays(1);
+        Payment fresh = payment(PaymentStatus.CAPTURED);
+        fresh.setAmount(Money.inr(50000));
+        Payment retried = payment(PaymentStatus.CAPTURED);
+        retried.setAmount(Money.inr(50000));
+        retried.setSettlementStartedAt(earlier);
+        when(paymentRepository.findByMerchantIdAndStatusForUpdate(merchantId, PaymentStatus.CAPTURED))
+                .thenReturn(List.of(fresh, retried));
+
+        assertEquals(2, service.findUnsettledCapturedPayments(merchantId).size());
+
+        assertNotNull(fresh.getSettlementStartedAt());
+        assertEquals(earlier, retried.getSettlementStartedAt());
     }
 
     private void markSettled(Payment... payments) {

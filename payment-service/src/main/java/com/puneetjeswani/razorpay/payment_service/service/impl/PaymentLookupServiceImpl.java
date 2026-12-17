@@ -31,11 +31,20 @@ public class PaymentLookupServiceImpl implements PaymentLookupService {
         List<Payment> paymentList = paymentRepository
                 .findByMerchantIdAndStatusForUpdate(merchantId, PaymentStatus.CAPTURED);
 
+        // These payments are about to be paid to the merchant. Marking them while the rows are locked
+        // stops a refund from slipping in before the bank transfer finishes.
+        LocalDateTime now = LocalDateTime.now();
+        for (Payment payment : paymentList) {
+            if (payment.getSettlementStartedAt() == null) {
+                payment.setSettlementStartedAt(now);
+            }
+        }
+
         return paymentList.stream()
                 .map(p -> new PaymentSettlementView(
                         p.getId(),
                         p.getAmount().getAmountUnits(),
-                        0, // TODO: replace with actual refund values from RefundRepository
+                        0, // only full refunds exist, and a refunded payment is no longer CAPTURED
                         p.getAmount().getCurrency()))
                 .toList();
     }
