@@ -152,8 +152,8 @@ The gateway is exposed on http://localhost:8080. The manifests include PostgreSQ
 
 ## Load testing
 
-`k8s/Razorpay Load Testing.jmx` is a JMeter test plan. It uses `k8s/api_keys.csv` for test API keys.
+`k8s/Razorpay Load Testing.jmx` is a JMeter test plan. Create an API key through the merchant service and pass it in with `-J` properties.
 
 ```bash
-jmeter -n -t "k8s/Razorpay Load Testing.jmx"
+jmeter -n -t "k8s/Razorpay Load Testing.jmx" -JkeyId=<key-id> -JkeySecret=<key-secret>
 ```

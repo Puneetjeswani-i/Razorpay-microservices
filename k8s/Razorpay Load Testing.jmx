@@ -47,8 +47,8 @@
           <collectionProp name="AuthManager.auth_list">
             <elementProp name="" elementType="Authorization">
               <stringProp name="Authorization.url">http://localhost:8080</stringProp>
-              <stringProp name="Authorization.username">rzp_live_fBcdrpvjlLux59ACLsfhgszLrLb09glX</stringProp>
-              <stringProp name="Authorization.password">e2XRxL_kJAtxM5yQ7rq-1NDngGR3UPuW91MvrSBf_itCb3YUr3pS0g</stringProp>
+              <stringProp name="Authorization.username">${__P(keyId)}</stringProp>
+              <stringProp name="Authorization.password">${__P(keySecret)}</stringProp>
               <stringProp name="Authorization.domain"></stringProp>
               <stringProp name="Authorization.realm"></stringProp>
             </elementProp>
