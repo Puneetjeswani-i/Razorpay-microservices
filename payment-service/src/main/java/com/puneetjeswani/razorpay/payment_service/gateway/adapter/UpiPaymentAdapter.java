@@ -3,6 +3,7 @@ package com.puneetjeswani.razorpay.payment_service.gateway.adapter;
 import com.puneetjeswani.razorpay.common_lib.dto.PaymentProcessorRequest;
 import com.puneetjeswani.razorpay.common_lib.dto.PaymentProcessorResponse;
 import com.puneetjeswani.razorpay.common_lib.enums.PaymentMethod;
+import com.puneetjeswani.razorpay.common_lib.entity.Money;
 import com.puneetjeswani.razorpay.payment_service.gateway.PaymentAdapter;
 import com.puneetjeswani.razorpay.payment_service.gateway.dto.PaymentRequest;
 import com.puneetjeswani.razorpay.payment_service.gateway.dto.PaymentResult;
@@ -54,6 +55,11 @@ public class UpiPaymentAdapter implements PaymentAdapter {
     @Override
     public PaymentResult capture(UUID paymentId) {
         return new PaymentResult.Success("UPI_REF");
+    }
+
+    @Override
+    public PaymentResult refund(UUID paymentId, Money amount) {
+        return new PaymentResult.Success("UPI_REFUND_REF");
     }
 
 }

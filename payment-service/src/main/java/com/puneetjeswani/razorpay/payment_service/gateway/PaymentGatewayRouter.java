@@ -1,5 +1,6 @@
 package com.puneetjeswani.razorpay.payment_service.gateway;
 
+import com.puneetjeswani.razorpay.common_lib.entity.Money;
 import com.puneetjeswani.razorpay.common_lib.enums.PaymentMethod;
 import com.puneetjeswani.razorpay.payment_service.gateway.dto.PaymentRequest;
 import com.puneetjeswani.razorpay.payment_service.gateway.dto.PaymentResult;
@@ -29,5 +30,13 @@ public class PaymentGatewayRouter {
             throw new IllegalArgumentException("No payment adapter registered for method: "+method);
         }
         return adapter.capture(paymentId);
+    }
+
+    public PaymentResult refund(PaymentMethod method, UUID paymentId, Money amount) {
+        PaymentAdapter adapter = paymentAdapters.get(method);
+        if (adapter == null) {
+            throw new IllegalArgumentException("No payment adapter registered for method: "+method);
+        }
+        return adapter.refund(paymentId, amount);
     }
 }

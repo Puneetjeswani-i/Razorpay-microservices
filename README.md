@@ -85,6 +85,7 @@ Services talk to each other through **OpenFeign** clients on `/internal/**` endp
 | CRUD | `/v1/merchants/webhooks` | merchant-service |
 | POST | `/v1/orders` | payment-service |
 | POST | `/v1/payments`, `/v1/payments/{paymentId}/capture` | payment-service |
+| POST | `/v1/payments/{paymentId}/refund` (full refund, before settlement starts) | payment-service |
 | POST | `/v1/vault/tokenize` | vault-service |
 
 ## Running locally
