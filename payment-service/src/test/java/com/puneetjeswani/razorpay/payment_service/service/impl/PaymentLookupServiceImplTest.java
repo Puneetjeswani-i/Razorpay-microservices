@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -24,7 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -40,8 +43,13 @@ class PaymentLookupServiceImplTest {
     void setUp() {
         paymentRepository = mock(PaymentRepository.class);
         transitionLogRepository = mock(PaymentTransitionLogRepository.class);
-        service = new PaymentLookupServiceImpl(paymentRepository, new PaymentTransitionService(
-                transitionLogRepository, new PaymentStateMachine(), mock(MerchantContext.class)));
+        service = serviceWithDelay(2);
+    }
+
+    private PaymentLookupServiceImpl serviceWithDelay(int settlementDelayDays) {
+        return new PaymentLookupServiceImpl(paymentRepository, new PaymentTransitionService(
+                transitionLogRepository, new PaymentStateMachine(), mock(MerchantContext.class)),
+                settlementDelayDays);
     }
 
     @Test
@@ -95,13 +103,38 @@ class PaymentLookupServiceImplTest {
         Payment retried = payment(PaymentStatus.CAPTURED);
         retried.setAmount(Money.inr(50000));
         retried.setSettlementStartedAt(earlier);
-        when(paymentRepository.findByMerchantIdAndStatusForUpdate(merchantId, PaymentStatus.CAPTURED))
+        when(paymentRepository.findUnsettledCapturedBeforeForUpdate(eq(merchantId), eq(PaymentStatus.CAPTURED), any()))
                 .thenReturn(List.of(fresh, retried));
 
         assertEquals(2, service.findUnsettledCapturedPayments(merchantId).size());
 
         assertNotNull(fresh.getSettlementStartedAt());
         assertEquals(earlier, retried.getSettlementStartedAt());
+    }
+
+    @Test
+    void onlyPaymentsCapturedUpToTwoDaysAgoAreDue() {
+        // Everything captured on day T (until midnight) is due on T+2; day T+1 is not due yet.
+        assertEquals(LocalDate.now().minusDays(1).atStartOfDay(), cutoffUsedBy(service));
+    }
+
+    @Test
+    void zeroDelaySettlesPaymentsCapturedToday() {
+        assertEquals(LocalDate.now().plusDays(1).atStartOfDay(), cutoffUsedBy(serviceWithDelay(0)));
+    }
+
+    @Test
+    void negativeDelayIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> serviceWithDelay(-1));
+    }
+
+    private LocalDateTime cutoffUsedBy(PaymentLookupServiceImpl lookupService) {
+        UUID merchantId = UUID.randomUUID();
+        lookupService.findUnsettledCapturedPayments(merchantId);
+        ArgumentCaptor<LocalDateTime> cutoff = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(paymentRepository).findUnsettledCapturedBeforeForUpdate(
+                eq(merchantId), eq(PaymentStatus.CAPTURED), cutoff.capture());
+        return cutoff.getValue();
     }
 
     private void markSettled(Payment... payments) {

@@ -8,28 +8,43 @@ import com.puneetjeswani.razorpay.payment_service.api.PaymentLookupService;
 import com.puneetjeswani.razorpay.payment_service.entity.Payment;
 import com.puneetjeswani.razorpay.payment_service.repository.PaymentRepository;
 import com.puneetjeswani.razorpay.payment_service.statemachine.PaymentTransitionService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class PaymentLookupServiceImpl implements PaymentLookupService {
 
     private final PaymentRepository paymentRepository;
     private final PaymentTransitionService paymentTransitionService;
+    private final int settlementDelayDays;
+
+    public PaymentLookupServiceImpl(PaymentRepository paymentRepository,
+                                    PaymentTransitionService paymentTransitionService,
+                                    @Value("${payment.settlement-delay-days:2}") int settlementDelayDays) {
+        if (settlementDelayDays < 0) {
+            throw new IllegalArgumentException("payment.settlement-delay-days cannot be negative");
+        }
+        this.paymentRepository = paymentRepository;
+        this.paymentTransitionService = paymentTransitionService;
+        this.settlementDelayDays = settlementDelayDays;
+    }
 
     @Override
     @Transactional
     public List<PaymentSettlementView> findUnsettledCapturedPayments(UUID merchantId) {
+        // T+N: a payment captured on day T is due on day T+N, at whatever time of day it was captured.
+        // These are calendar days; weekends and bank holidays are not skipped.
+        LocalDateTime capturedBefore = LocalDate.now().minusDays(settlementDelayDays).plusDays(1).atStartOfDay();
         List<Payment> paymentList = paymentRepository
-                .findByMerchantIdAndStatusForUpdate(merchantId, PaymentStatus.CAPTURED);
+                .findUnsettledCapturedBeforeForUpdate(merchantId, PaymentStatus.CAPTURED, capturedBefore);
 
         // These payments are about to be paid to the merchant. Marking them while the rows are locked
         // stops a refund from slipping in before the bank transfer finishes.

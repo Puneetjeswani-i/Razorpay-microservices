@@ -61,7 +61,7 @@ Live mode calls the gateway straight from the browser, so the gateway must allow
 | `merchant-service` | Merchant signup and login, API keys, webhook configs, customers; internal APIs for other services |
 | `payment-service` | Orders, payments, gateway adapters and processors, payment state machine, outbox publisher, bank simulator |
 | `vault-service` | Card tokenization and charging with AES-encrypted card storage |
-| `operations-service` | Webhook delivery with retry queue and DLQ, settlement engine |
+| `operations-service` | Webhook delivery with retry queue and DLQ, settlement engine (T+2 calendar days, set by `payment.settlement-delay-days` in payment-service) |
 
 Services talk to each other through **OpenFeign** clients on `/internal/**` endpoints, protected with **Resilience4j** circuit breakers. Events flow through **Kafka** using the transactional outbox pattern.
 
